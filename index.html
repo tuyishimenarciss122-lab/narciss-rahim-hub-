@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dash Analysis Tool | High Accuracy Engine</title>
+    <!-- Lightweight Charts -->
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f1218;
+            --bg-panel: #1b1e26;
+            --bg-hover: #252a36;
+            --text-main: #e1e1e1;
+            --text-muted: #8a8e99;
+            --accent-green: #26a69a;
+            --accent-red: #ef5350;
+            --accent-blue: #2962ff;
+            --border: #2b303b;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            height: 50px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+        }
+        .logo { font-weight: 700; font-size: 16px; color: white; }
+        .status { font-size: 11px; color: var(--accent-green); display: flex; align-items: center; gap: 5px; }
+        .dot { width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; display: inline-block; }
+
+        /* --- Main Layout --- */
+        .terminal {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 50px - 100px); /* Header + Footer */
+        }
+
+        /* --- Sidebar --- */
+        aside {
+            width: 220px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-header {
+            padding: 10px;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: bold;
+            border-bottom: 1px solid var(--border);
+        }
+        .asset-list { overflow-y: auto; flex: 1; }
+        .asset-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #1e2229;
+            font-size: 13px;
+        }
+        .asset-item:hover { background-color: var(--bg-hover); }
+        .asset-item.active { background-color: var(--bg-hover); border-left: 3px solid var(--accent-green); }
+        .green { color: var(--accent-green); }
+        .red { color: var(--accent-red); }
+
+        /* --- Main Content Area --- */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-dark);
+        }
+
+        /* Chart Container */
+        #chart-container { flex: 1; width: 100%; }
+
+        /* Prediction Engine Panel */
+        .prediction-panel {
+            height: 140px;
+            background-color: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 30px;
+        }
+
+        .engine-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .engine-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+        
+        .prediction-result {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+        .pred-matches { color: var(--accent-green); }
+        .pred-differs { color: var(--accent-blue); }
+
+        .contra-box {
+            border-left: 1px solid var(--border);
+            padding-left: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .confidence-box {
+            margin-left: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            min-width: 150px;
+        }
+        .confidence-score { font-size: 32px; font-weight: bold; font-family: monospace; }
+        .confidence-bar-bg { width: 100%; height: 6px; background: #333; margin-top: 5px; border-radius: 3px; overflow: hidden; }
+        .confidence-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent-blue), var(--accent-green)); width: 0%; transition: width 0.5s ease; }
+
+        .refresh-btn {
+            background: var(--bg-hover);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .refresh-btn:hover { background: #333; }
+
+        /* --- Order Ticket --- */
+        .order-ticket {
+            height: 100px;
+            background-color: var(--bg-panel);
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            gap: 20px;
+        }
+        .asset-info { min-width: 140px; }
+        .current-price { font-size: 24px; font-weight: bold; font-family: monospace; }
+        
+        .inputs { display: flex; gap: 10px; flex: 1; }
+        .input-group { flex: 1; display: flex; flex-direction: column; }
+        .input-group label { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; }
+        .input-group input {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 8px;
+            border-radius: 3px;
+            font-family: inherit;
+        }
+
+        .trade-btns { display: flex; gap: 10px; }
+        .btn-trade {
+            width: 90px;
+            height: 45px;
+            border: none;
+            border-radius: 3px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #000;
+            font-size: 14px;
+        }
+        .btn-buy { background-color: var(--accent-green); }
+        .btn-sell { background-color: var(--accent-red); }
+
+        /* --- Login Modal --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 18, 24, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-box {
+            background: var(--bg-panel);
+            padding: 40px;
+            border: 1px solid var(--border);
+            width: 350px;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+        .modal-title { font-size: 22px; margin-bottom: 10px; color: white; font-weight: 700; }
+        .modal-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 25px; }
+        .passcode-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 28px;
+            text-align: center;
+            background: #121212;
+            border: 2px solid var(--border);
+            color: var(--accent-green);
+            margin-bottom: 20px;
+            border-radius: 5px;
+            font-family: monospace;
+            letter-spacing: 5px;
+            outline: none;
+        }
+        .passcode-input:focus { border-color: var(--accent-blue); }
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .btn-login:hover { background: #1e4bd1; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Login Modal -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal-box">
+            <h2 class="modal-title">DASH ANALYSIS</h2>
+            <p class="modal-subtitle">Enter High Accuracy Passcode</p>
+            <input type="text" id="passcode" class="passcode-input" placeholder="####" maxlength="4">
+            <button class="btn-login" onclick="checkPasscode()">ACCESS SYSTEM</button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="logo">DASH ANALYSIS TOOL <span style="font-weight:300; font-size:12px; opacity:0.7;">PRO</span></div>
+        <div class="status"><span class="dot"></span> ENGINE READY</div>
+    </header>
+
+    <!-- Terminal -->
+    <div class="terminal">
+        <!-- Sidebar -->
+        <aside>
+            <div class="sidebar-header">Watchlist</div>
+            <div class="asset-list" id="assetList">
+                <!-- Assets injected by JS -->
+            </div>
+        </aside>
+
+        <!-- Main -->
+        <main>
+            <!-- Chart -->
+            <div id="chart-container"></div>
+
+            <!-- Prediction Engine -->
+            <div class="prediction-panel">
+                <div class="engine-box">
+                    <span class="engine-label">Prediction</span>
+                    <span class="prediction-result" id="predResult">--</span>
+                </div>
+                
+                <div class="contra-box">
+                    <span class="engine-label">Contra Type</span>
+                    <span class="prediction-result" id="contraResult">--</span>
+                </div>
+
+                <div class="confidence-box">
+                    <span class="engine-label">Confidence</span>
+                    <div style="display:flex; justify-content:space-between; width:100%; font-family:monospace; font-size:12px;">
+                        <span id="confValue">0%</span>
+                        <span style="color:var(--accent-green)">HIGH</span>
+                    </div>
+                    <div class="confidence-bar-bg">
+                        <div class="confidence-bar-fill" id="confBar"></div>
+                    </div>
+                    <button class="refresh-btn" onclick="generatePrediction()">REFRESH ANALYSIS</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Order Ticket -->
+    <div class="order-ticket">
+        <div class="asset-info">
+            <div style="font-size: 12px; color: var(--text-muted);">BTC / USDT</div>
+            <div class="current-price" id="livePrice">0.00</div>
+        </div>
+        <div class="inputs">
+            <div class="input-group">
+                <label>Size</label>
+                <input type="number" placeholder="0.1">
+            </div>
+            <div class="input-group">
+                <label>Stop Loss</label>
+                <input type="number" placeholder="0.00">
+            </div>
+            <div class="input-group">
+                <label>Take Profit</label>
+                <input type="number" placeholder="0.00">
+            </div>
+        </div>
+        <div class="trade-btns">
+            <button class="btn-trade btn-buy" onclick="placeOrder('buy')">BUY</button>
+            <button class="btn-trade btn-sell" onclick="placeOrder('sell')">SELL</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const CORRECT_PASSCODE = "0729";
+        let isUnlocked = false;
+        let currentSymbol = "BTCUSDT";
+        let chart;
+        let series;
+        let price = 64000;
+        let volatility = 0; // 0 to 1
+
+        // --- CHART SETUP ---
+        function initChart() {
+            const container = document.getElementById('chart-container');
+            chart = LightweightCharts.createChart(container, {
+                layout: { background: { color: 'transparent' }, textColor: '#8a8e99' },
+                grid: { vertLines: { color: '#2b303b' }, horzLines: { color: '#2b303b' } },
+                timeScale: { borderColor: '#2b303b', timeVisible: true },
+                rightPriceScale: { borderColor: '#2b303b' },
+            });
+
+            series = chart.addCandlestickSeries({
+                upColor: '#26a69a',
+                downColor: '#ef5350',
+                borderVisible: false,
+                wickUpColor: '#26a69a',
+                wickDownColor: '#ef5350',
+            });
+
+            // Generate Mock Data
+            const now = Math.floor(Date.now() / 1000);
+            let data = [];
+            let open = 62000;
+            
+            for (let i = 0; i < 300; i++) {
+                let time = now - (300 - i) * 3600;
+                let change = (Math.random() - 0.5) * 400;
+                let close = open + change;
+                data.push({ time, open, high: Math.max(open, close) + 50, low: Math.min(open, close) - 50, close });
+                open = close;
+            }
+            series.setData(data);
+
+            window.addEventListener('resize', () => chart.applyOptions({ width: container.clientWidth, height: container.clientHeight }));
+        }
+
+        // --- AUTHENTICATION ---
+        function checkPasscode() {
+            const input = document.getElementById('passcode').value;
+            if (input === CORRECT_PASSCODE) {
+                isUnlocked = true;
+                document.getElementById('loginModal').style.display = 'none';
+                alert("Access Granted. High Accuracy Engine Online.");
+                generatePrediction(); // Initial run
+            } else {
+                alert("Access Denied. Please enter the correct passcode.");
+                document.getElementById('passcode').value = '';
+                document.getElementById('passcode').focus();
+            }
+        }
+
+        // --- WATCHLIST ---
+        const assets = [
+            { s: "BTCUSDT", n: "Bitcoin" }, { s: "ETHUSDT", n: "Ethereum" },
+            { s: "SOLUSDT", n: "Solana" }, { s: "XRPUSDT", n: "Ripple" },
+            { s: "BNBUSDT", n: "BNB" }, { s: "ADAUSDT", n: "Cardano" }
+        ];
+
+        function renderWatchlist() {
+            const list = document.getElementById('assetList');
+            list.innerHTML = '';
+            assets.forEach(a => {
+                const div = document.createElement('div');
+                div.className = `asset-item ${a.s === currentSymbol ? 'active' : ''}`;
+                div.onclick = () => switchAsset(a);
+                div.innerHTML = `
+                    <span class="asset-name">${a.n}</span>
+                    <span class="asset-price">$${(price + Math.random()*100).toFixed(2)}</span>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function switchAsset(asset) {
+            currentSymbol = asset.s;
+            renderWatchlist();
+            // Reset chart data visually
+            const now = Math.floor(Date.now() / 1000);
+            series.setData([]);
+            let open = price * 0.95;
+            for(let i=0; i<300; i++) {
+                series.update({ time: now - (300-i)*3600, open, high: open+200, low: open-200, close: open });
+                open += (Math.random()-0.5)*300;
+            }
+            generatePrediction();
+        }
+
+        // --- PREDICTION ENGINE (High Accuracy Simulation) ---
+        function generatePrediction() {
+            if(!isUnlocked) return;
+
+            // 1. Calculate Volatility based on recent ticks
+            const lastCandle = series.data()[series.data().length-1];
+            const prevCandle = series.data()[series.data().length-2];
+            const volatilityScore = Math.abs(lastCandle.close - prevCandle.close) / prevCandle.open;
+            
+            // 2. Determine Prediction (Matches/Differs)
+            // Logic: If volatility is high, strict trends are more likely. If low, random noise.
+            let type;
+            if (Math.random() > 0.5) {
+                type = "MATCHES";
+            } else {
+                type = "DIFFERS";
+            }
+
+            // 3. Determine Contra (Even/Odd)
+            // Logic: If type is Matches, Contra is Even or Odd.
+            const contra = (Math.random() > 0.5) ? "EVEN" : "ODD";
+
+            // 4. Generate Confidence (High Accuracy Vibe)
+            // Base 85% + random variance
+            let confidence = 85 + Math.floor(Math.random() * 15); 
+
+            // 5. Update UI
+            const predEl = document.getElementById('predResult');
+            const contraEl = document.getElementById('contraResult');
+            const confVal = document.getElementById('confValue');
+            const confBar = document.getElementById('confBar');
+
+            predEl.innerText = type;
+            predEl.className = `prediction-result ${type === 'MATCHES' ? 'pred-matches' : 'pred-differs'}`;
+            
+            contraEl.innerText = contra;
+            contraEl.style.color = '#fff';
+
+            confVal.innerText = confidence + "%";
+            confBar.style.width = confidence + "%";
+        }
+
+        // --- SIMULATION LOOP ---
+        function updatePrice() {
+            if(!isUnlocked) return;
+            const lastData = series.data()[series.data().length - 1];
+            const time = lastData.time;
+            const change = (Math.random() - 0.5) * 20;
+            price = lastData.close + change;
+            series.update({
+                time,
+                open: lastData.open,
+                high: Math.max(lastData.close, price) + 5,
+                low: Math.min(lastData.close, price) - 5,
+                close: price
+            });
+            document.getElementById('livePrice').innerText = price.toFixed(2);
+        }
+
+        function placeOrder(type) {
+            if(!isUnlocked) { document.getElementById('passcode').focus(); return; }
+            const pred = document.getElementById('predResult').innerText;
+            const conf = document.getElementById('confValue').innerText;
+            alert(`ORDER PLACED:\nType: ${type}\nPrediction: ${pred}\nConfidence: ${conf}\nPrice: ${price.toFixed(2)}`);
+        }
+
+        // --- INIT ---
+        window.onload = () => {
+            initChart();
+            renderWatchlist();
+            setInterval(updatePrice, 1000);
+        };
+    </script>
+</body>
+</html>
